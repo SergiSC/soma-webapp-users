@@ -246,7 +246,17 @@ function ProductSelectorDialog({
   const items: ProductSelectorItem[] = useMemo(() => {
     const items: ProductSelectorItem[] = [];
 
-    if (userActiveProducts?.subscription) {
+    const isReformerSession = SESSION_TYPES_THAT_INCLUDE_REFORMER.includes(
+      session.type,
+    );
+    const subscriptionPlan =
+      userActiveProducts?.subscription?.product.recurring;
+    // A plain subscription covers one kind of class. Combos and unlimited plans cover both.
+    const subscriptionCoversSession =
+      subscriptionPlan?.type !== ProductTypeEnum.SUBSCRIPTION ||
+      Boolean(subscriptionPlan.includesReformer) === isReformerSession;
+
+    if (userActiveProducts?.subscription && subscriptionCoversSession) {
       items.push({
         reactKey: `subscription-${userActiveProducts?.subscription?.id}`,
         product: {
@@ -258,13 +268,9 @@ function ProductSelectorDialog({
       });
     }
 
-    const filteredPacks = userActiveProducts?.packs.filter((pack) => {
-      if (SESSION_TYPES_THAT_INCLUDE_REFORMER.includes(session.type)) {
-        return pack.product.recurring.includesReformer;
-      } else {
-        return pack.product.recurring.includesReformer === false;
-      }
-    });
+    const filteredPacks = userActiveProducts?.packs.filter(
+      (pack) => pack.product.recurring.includesReformer === isReformerSession,
+    );
     if (filteredPacks && filteredPacks.length > 0) {
       items.push(
         ...filteredPacks.map((pack) => ({
@@ -286,8 +292,7 @@ function ProductSelectorDialog({
     for (const accumulatedSession of userActiveProducts?.accumulatedSessions ??
       []) {
       const sameReformerType =
-        accumulatedSession.isReformer ===
-        SESSION_TYPES_THAT_INCLUDE_REFORMER.includes(session.type);
+        accumulatedSession.isReformer === isReformerSession;
       const validOnClassDay =
         accumulatedSession.expiresAt.slice(0, 10) > session.day.slice(0, 10);
       if (!sameReformerType || !validOnClassDay) {
@@ -356,7 +361,11 @@ function ProductSelectorDialog({
         {displaEmptyState ? (
           <EmptyState
             icon={<PackageIcon />}
-            message="No tens cap producte actiu o subscripció activa"
+            message={
+              userActiveProducts?.subscription || userActiveProducts?.packs.length
+                ? "Cap dels teus productes actius inclou aquest tipus de classe"
+                : "No tens cap producte actiu o subscripció activa"
+            }
           />
         ) : (
           <RadioGroup
