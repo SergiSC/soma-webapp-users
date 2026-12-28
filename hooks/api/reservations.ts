@@ -1,4 +1,4 @@
-import { apiClient, ApiError } from "@/lib/api";
+import { apiClient, getErrorMessage } from "@/lib/api";
 import {
   useInfiniteQuery,
   useMutation,
@@ -232,13 +232,9 @@ export function useCreateReservationMutation() {
       toast.success("Reserva creada correctament");
     },
     onError: (error: Error) => {
-      if (error instanceof ApiError) {
-        toast.error(`Error al crear la reserva`, {
-          description: error.catalanMessage,
-        });
-      } else {
-        toast.error(`Error al crear la reserva: ${error.message}`);
-      }
+      toast.error("Error al crear la reserva", {
+        description: getErrorMessage(error),
+      });
     },
   });
 }
@@ -263,7 +259,7 @@ export function useCancelReservation() {
       toast.success("Reserva cancel·lada correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al cancel·lar la reserva: ${error.message}`);
+      toast.error(`Error al cancel·lar la reserva: ${getErrorMessage(error)}`);
     },
   });
 }
@@ -301,7 +297,7 @@ export function useTakeAttendance() {
       toast.success("Assistència registrada correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al registrar l'assistència: ${error.message}`, {
+      toast.error(`Error al registrar l'assistència: ${getErrorMessage(error)}`, {
         className:
           "bg-destructive text-destructive-foreground border-destructive",
       });
@@ -322,7 +318,7 @@ export function useCreateFakeReservation(sessionId: string) {
       toast.success("Reserva fake creada correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al crear la reserva fake: ${error.message}`);
+      toast.error(`Error al crear la reserva fake: ${getErrorMessage(error)}`);
     },
   });
 }

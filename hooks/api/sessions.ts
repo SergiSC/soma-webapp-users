@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { apiClient, getErrorMessage } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ReservationStatus } from "./reservations";
@@ -183,7 +183,7 @@ export function useCreateSession() {
       toast.success("Sessió creat correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al crear la sessió: ${error.message}`);
+      toast.error(`Error al crear la sessió: ${getErrorMessage(error)}`);
     },
   });
 }
@@ -199,7 +199,7 @@ export function useUpdateSession() {
       toast.success("Sessió actualitzada correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al actualitzar la sessió: ${error.message}`);
+      toast.error(`Error al actualitzar la sessió: ${getErrorMessage(error)}`);
     },
   });
 }
@@ -214,7 +214,7 @@ export function useDeleteSession() {
       toast.success("Esdeveniment eliminat correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al eliminar l'esdeveniment: ${error.message}`);
+      toast.error(`Error al eliminar l'esdeveniment: ${getErrorMessage(error)}`);
     },
   });
 }
