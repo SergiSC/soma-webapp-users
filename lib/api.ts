@@ -24,7 +24,7 @@ class ApiClient {
   private defaultTimeout: number;
   private requestInterceptors: RequestInterceptor[] = [];
   private responseInterceptors: ResponseInterceptor[] = [];
-  private authToken: string | null = null;
+  private getToken: (() => Promise<string | undefined>) | null = null;
 
   constructor(
     baseURL: string,
@@ -46,14 +46,10 @@ class ApiClient {
     this.responseInterceptors.push(interceptor);
   }
 
-  // Set authentication token (called from Auth0 context)
-  setAuthToken(token: string | null): void {
-    this.authToken = token;
-  }
-
-  // Get authentication token
-  private getAuthToken(): string | null {
-    return this.authToken;
+  // Set where tokens come from (called from Auth0 context). It is asked on
+  // every request, so that an expired token is renewed.
+  setTokenProvider(getToken: () => Promise<string | undefined>): void {
+    this.getToken = getToken;
   }
 
   // Apply request interceptors
@@ -110,7 +106,7 @@ class ApiClient {
     };
 
     // Add authentication token if available
-    const authToken = this.getAuthToken();
+    const authToken = await this.getToken?.();
     if (authToken) {
       config.headers = {
         ...config.headers,
@@ -238,18 +234,26 @@ export class ApiError extends Error {
   }
 
   static fromJson(statusCode: number, json: Record<string, unknown>): ApiError {
-    //ensure code is a valid ApiErrorCode without assertion (as enum)
-    if (!Object.values(ApiErrorCode).includes(json.code as ApiErrorCode)) {
-      throw new Error(`Invalid API error code: ${json.code}`);
-    }
-    const code = json.code as ApiErrorCode;
+    const code =
+      Object.values(ApiErrorCode).find((known) => known === json.code) ??
+      ApiErrorCode.UNKNOWN;
     const message = json.message as string;
     const details = json.details as Record<string, unknown>;
     return new ApiError(message, code, statusCode, details);
   }
 }
 
+// Text to show to the user for any failed request
+export function getErrorMessage(error: Error): string {
+  return error instanceof ApiError
+    ? error.catalanMessage
+    : "No s'ha pogut connectar. Torna-ho a provar o inicia sessió de nou.";
+}
+
 enum ApiErrorCode {
+  // Any code that is not listed here
+  UNKNOWN = "UNKNOWN",
+
   INTERNAL_SERVER_ERROR = "INTERNAL_SERVER_ERROR",
   BAD_REQUEST = "BAD_REQUEST",
   UNAUTHORIZED = "UNAUTHORIZED",
@@ -260,6 +264,7 @@ enum ApiErrorCode {
   PRECONDITION_FAILED = "PRECONDITION_FAILED",
   PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE",
   UNPROCESSABLE_ENTITY = "UNPROCESSABLE_ENTITY",
+  SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE",
 
   // Reservations
   ACCUMULATED_SESSION_NOT_FOUND = "ACCUMULATED_SESSION_NOT_FOUND",
@@ -278,9 +283,16 @@ enum ApiErrorCode {
   SESSION_THIRTY_MINUTES_BEFORE_START = "SESSION_THIRTY_MINUTES_BEFORE_START",
   RESERVATION_ALREADY_EXISTS_FOR_DATE = "RESERVATION_ALREADY_EXISTS_FOR_DATE",
   PACK_ALREADY_AT_MAX_RESERVATIONS = "PACK_ALREADY_AT_MAX_RESERVATIONS",
+  SUBSCRIPTION_ALREADY_AT_MAX_RESERVATIONS = "SUBSCRIPTION_ALREADY_AT_MAX_RESERVATIONS",
+  SUBSCRIPTION_COMBO_ALREADY_AT_MAX_RESERVATIONS_FOR_REFORMER_SESSIONS = "SUBSCRIPTION_COMBO_ALREADY_AT_MAX_RESERVATIONS_FOR_REFORMER_SESSIONS",
+  SUBSCRIPTION_COMBO_ALREADY_AT_MAX_RESERVATIONS_FOR_NON_REFORMER_SESSIONS = "SUBSCRIPTION_COMBO_ALREADY_AT_MAX_RESERVATIONS_FOR_NON_REFORMER_SESSIONS",
+
+  // Subscriptions
+  SUBSCRIPTION_ALREADY_CANCELLED = "SUBSCRIPTION_ALREADY_CANCELLED",
 }
 
 const statusCodeMap: Record<ApiErrorCode, string> = {
+  [ApiErrorCode.UNKNOWN]: "S'ha produït un error inesperat",
   [ApiErrorCode.INTERNAL_SERVER_ERROR]: "Error intern del servidor",
   [ApiErrorCode.BAD_REQUEST]: "Petició incorrecta",
   [ApiErrorCode.UNAUTHORIZED]: "No autorizat",
@@ -291,6 +303,8 @@ const statusCodeMap: Record<ApiErrorCode, string> = {
   [ApiErrorCode.PRECONDITION_FAILED]: "Precondició fallida",
   [ApiErrorCode.PAYLOAD_TOO_LARGE]: "Carrega útil massa gran",
   [ApiErrorCode.UNPROCESSABLE_ENTITY]: "Entitat no processable",
+  [ApiErrorCode.SERVICE_UNAVAILABLE]:
+    "El servei no està disponible ara mateix. Torna-ho a provar d'aquí a uns minuts",
   [ApiErrorCode.ACCUMULATED_SESSION_NOT_FOUND]: "Sessió acumulada no trobada",
   [ApiErrorCode.ACCUMULATED_SESSION_NOT_PENDING]: "Sessió acumulada no pendent",
   [ApiErrorCode.ACCUMULATED_SESSION_EXPIRED]: "Sessió acumulada expirada",
@@ -312,6 +326,14 @@ const statusCodeMap: Record<ApiErrorCode, string> = {
     "Ja existeix una reserva per aquesta dia",
   [ApiErrorCode.PACK_ALREADY_AT_MAX_RESERVATIONS]:
     "Ja has gastat totes les teves classes disponibles",
+  [ApiErrorCode.SUBSCRIPTION_ALREADY_AT_MAX_RESERVATIONS]:
+    "Ja has reservat totes les classes setmanals de la teva subscripció",
+  [ApiErrorCode.SUBSCRIPTION_COMBO_ALREADY_AT_MAX_RESERVATIONS_FOR_REFORMER_SESSIONS]:
+    "Ja has reservat totes les classes setmanals amb reformer de la teva subscripció",
+  [ApiErrorCode.SUBSCRIPTION_COMBO_ALREADY_AT_MAX_RESERVATIONS_FOR_NON_REFORMER_SESSIONS]:
+    "Ja has reservat totes les classes setmanals sense reformer de la teva subscripció",
+  [ApiErrorCode.SUBSCRIPTION_ALREADY_CANCELLED]:
+    "La subscripció ja està cancel·lada",
 };
 
 export class NetworkError extends Error {

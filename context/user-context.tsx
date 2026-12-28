@@ -13,7 +13,6 @@ import {
 import { apiClient } from "@/lib/api";
 import { useAuth0 } from "@auth0/auth0-react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { bebas } from "@/app/fonts";
 import { OnboardingProcess } from "@/components/onboarding-process/component";
 import { OnboardingProcessProvider } from "@/components/onboarding-process/context";
@@ -52,25 +51,18 @@ export function UserProvider({ children }: UserProviderProps) {
     onSuccess: (data) => setLoggedUser(data),
   });
 
-  useEffect(() => {
-    const getTokenAndLogin = async () => {
-      try {
-        const accessToken = await getAccessTokenSilently();
-        apiClient.setAuthToken(accessToken ?? null);
-        loginUser({
-          email: auth0User?.email || "",
-          externalId: auth0User?.sub || "",
-          emailVerified: auth0User?.email_verified ?? false,
-        });
-      } catch {
-        toast.error("No s'ha pogut iniciar la sessió");
-      }
-    };
+  // Auth0 returns a new user object each time it renews the token, so the effect
+  // depends on the values: logging in again would remount the page in use.
+  const externalId = auth0User?.sub;
+  const email = auth0User?.email ?? "";
+  const emailVerified = auth0User?.email_verified ?? false;
 
-    if (auth0User) {
-      getTokenAndLogin();
+  useEffect(() => {
+    if (externalId) {
+      apiClient.setTokenProvider(() => getAccessTokenSilently());
+      loginUser({ email, externalId, emailVerified });
     }
-  }, [auth0User, loginUser, getAccessTokenSilently]);
+  }, [externalId, email, emailVerified, loginUser, getAccessTokenSilently]);
 
   const useMemoProjectSomaLogo = useMemo(() => {
     return (
@@ -87,7 +79,10 @@ export function UserProvider({ children }: UserProviderProps) {
     );
   }, []);
 
-  if (isLoading || isPending) {
+  // The pages wait for the login: what they load depends on who is asking
+  const isLoggingIn = isAuthenticated && !loggedUser && !isError;
+
+  if (isLoading || isPending || isLoggingIn) {
     return (
       <div className="flex flex-col items-center justify-center h-screen gap-4">
         {useMemoProjectSomaLogo}

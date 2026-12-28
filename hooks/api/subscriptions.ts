@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api";
+import { apiClient, getErrorMessage } from "@/lib/api";
 import { SubscriptionAggregate } from "@/lib/entities/subscription";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -37,7 +37,7 @@ export function useCancelSubscription() {
       toast.success("Subscripció cancel·lada correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al cancel·lar la subscripció: ${error.message}`);
+      toast.error(`Error al cancel·lar la subscripció: ${getErrorMessage(error)}`);
     },
   });
 }
@@ -60,7 +60,7 @@ export function useChangeSubscription() {
       toast.success("Subscripció modificada correctament");
     },
     onError: (error: Error) => {
-      toast.error(`Error al modificar la subscripció: ${error.message}`);
+      toast.error(`Error al modificar la subscripció: ${getErrorMessage(error)}`);
     },
   });
 }
