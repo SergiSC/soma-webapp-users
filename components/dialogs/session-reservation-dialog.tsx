@@ -53,7 +53,8 @@ export function SessionReservationDialog({
   }
 
   const confirmedReservations = session.confirmedReservations;
-  const isFull = confirmedReservations.count === session.room?.capacity;
+  const isFull =
+    !!session.room && confirmedReservations.count >= session.room.capacity;
   const isAlmostFull = session.room?.capacity
     ? confirmedReservations.count >= Math.ceil(session.room.capacity * 0.8)
     : false;
@@ -197,7 +198,9 @@ function SessionReservationDialogFooter({
   setIsProductSelectorOpen: (open: boolean) => void;
 }) {
   const canReserve = session.status === SessionStatus.PUBLISHED;
-  const isFull = session.confirmedReservations.count === session.room?.capacity;
+  const isFull =
+    !!session.room &&
+    session.confirmedReservations.count >= session.room.capacity;
 
   return (
     <DialogFooter className="flex flex-col gap-4  border-t border-border/50 pt-4">

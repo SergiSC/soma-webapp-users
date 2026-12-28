@@ -40,13 +40,11 @@ export function SessionCard({
   }, [user?.id, session.confirmedReservations.userIds]);
 
   const confirmedReservations = session.confirmedReservations;
-  const isFull = confirmedReservations.count === session.room?.capacity;
+  // A session can hold more reservations than places when its limit is lowered later
+  const isFull =
+    !!session.room && confirmedReservations.count >= session.room.capacity;
   const isAlmostFull = session.room?.capacity
     ? confirmedReservations.count >= Math.ceil(session.room.capacity * 0.8)
-    : false;
-
-  const roomAtFullCapacity = session.room?.capacity
-    ? confirmedReservations.count >= session.room.capacity
     : false;
 
   const canReserve = session.status === SessionStatus.PUBLISHED;
@@ -64,7 +62,7 @@ export function SessionCard({
           return "No disponible";
       }
     }
-    if (roomAtFullCapacity) return "Completa";
+    if (isFull) return "Completa";
     if (confirmedReservations.userIds.includes(user?.id ?? ""))
       return "Reservada";
     return "Reservar";
@@ -119,7 +117,7 @@ export function SessionCard({
         <Button
           variant="outline"
           disabled={
-            !canReserve || !!existingReservationType || roomAtFullCapacity
+            !canReserve || !!existingReservationType || isFull
           }
           size="sm"
           className="mt-auto w-fit absolute bottom-4 right-4"
